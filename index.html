@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>電卓</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative; /* For fullscreen result overlay */
+        }
+        #fullscreen-result, #fullscreen-history {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #fff; /* White background for black text */
+            color: #000; /* Black text */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            /* Invert the text color */
+            filter: invert(100%);
+            display: none; /* Initially hidden */
+            transition: opacity 0.3s ease-in-out;
+            opacity: 0;
+            cursor: pointer;
+            /* Rotate the content by 180 degrees */
+            transform: rotate(180deg);
+            transform-origin: center center;
+        }
+        #fullscreen-result span {
+            font-size: 15vw; /* Make font size relative to viewport width */
+            font-weight: bold;
+        }
+        #fullscreen-history {
+            display: none;
+            cursor: default;
+            background-color: #fff; /* Set history overlay background to white */
+            color: #000;
+            filter: none; /* Disable filter to keep colors normal */
+            transform: none; /* Disable rotation */
+        }
+        #history-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background-color: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        #history-list-fullscreen {
+            list-style: none;
+            padding: 20px;
+            padding-top: 80px; /* Add padding for header */
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            color: #000;
+            font-size: 8vw;
+            line-height: 1.5;
+            text-align: left; /* Change to left-align */
+        }
+        #history-list-fullscreen li {
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            color: #000;
+        }
+        #history-list-fullscreen .result {
+            color: #3b82f6; /* Set text color to blue */
+        }
+        #history-list-fullscreen li:last-child {
+            border-bottom: none;
+        }
+        #history-close-button {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4a4a4a;
+        }
+        #history-clear-button {
+            background-color: #ef4444;
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 9999px;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="calculator bg-white p-6 rounded-2xl shadow-xl w-full max-w-sm">
+        <h1 class="text-3xl font-bold mb-6 text-center text-gray-800">電卓</h1>
+        
+        <!-- Display screen -->
+        <div class="bg-gray-800 text-white text-right p-4 rounded-lg mb-6 shadow-inner">
+            <div id="display" class="text-4xl font-light overflow-x-auto whitespace-nowrap scrollbar-hide">0</div>
+        </div>
+
+        <div class="flex justify-between mb-4">
+            <button onclick="vibrate(); showHistoryFullscreen()" class="w-full bg-gray-500 text-white text-lg font-semibold p-3 rounded-xl hover:bg-gray-600 transition duration-200 shadow-lg">履歴を表示</button>
+        </div>
+
+        <!-- Calculator buttons -->
+        <div class="grid grid-cols-4 gap-4">
+            <button onclick="vibrate(); clearDisplay()" class="col-span-2 bg-red-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-red-600 transition duration-200 shadow-lg">C</button>
+            <button onclick="vibrate(); deleteLast()" class="bg-gray-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-gray-600 transition duration-200 shadow-lg">DEL</button>
+            <button onclick="vibrate(); appendOperation('/')" class="bg-indigo-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-indigo-600 transition duration-200 shadow-lg">/</button>
+            
+            <button onclick="vibrate(); appendNumber('7')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">7</button>
+            <button onclick="vibrate(); appendNumber('8')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">8</button>
+            <button onclick="vibrate(); appendNumber('9')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">9</button>
+            <button onclick="vibrate(); appendOperation('*')" class="bg-indigo-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-indigo-600 transition duration-200 shadow-lg">×</button>
+            
+            <button onclick="vibrate(); appendNumber('4')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">4</button>
+            <button onclick="vibrate(); appendNumber('5')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">5</button>
+            <button onclick="vibrate(); appendNumber('6')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">6</button>
+            <button onclick="vibrate(); appendOperation('-')" class="bg-indigo-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-indigo-600 transition duration-200 shadow-lg">−</button>
+            
+            <button onclick="vibrate(); appendNumber('1')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">1</button>
+            <button onclick="vibrate(); appendNumber('2')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">2</button>
+            <button onclick="vibrate(); appendNumber('3')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">3</button>
+            <button onclick="vibrate(); appendOperation('+')" class="bg-indigo-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-indigo-600 transition duration-200 shadow-lg">+</button>
+            
+            <button onclick="vibrate(); appendNumber('0')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">0</button>
+            <button onclick="vibrate(); appendNumber('00')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">00</button>
+            <button onclick="vibrate(); appendNumber('.')" class="bg-gray-200 text-gray-800 text-2xl font-semibold p-4 rounded-xl hover:bg-gray-300 transition duration-200 shadow-lg">.</button>
+            <button onclick="vibrate(); calculateResult()" class="bg-green-500 text-white text-2xl font-semibold p-4 rounded-xl hover:bg-green-600 transition duration-200 shadow-lg">=</button>
+        </div>
+    </div>
+
+    <!-- Fullscreen result overlay -->
+    <div id="fullscreen-result" onclick="hideResultAndClear()">
+        <span></span>
+    </div>
+
+    <!-- Fullscreen history overlay -->
+    <div id="fullscreen-history">
+        <div id="history-header">
+            <button onclick="vibrate(); hideHistoryFullscreen()" class="flex items-center text-lg font-semibold text-gray-600">
+                <span class="mr-1">&lt;</span> 戻る
+            </button>
+            <button onclick="vibrate(); clearHistory()" class="bg-red-500 text-white text-sm font-semibold py-2 px-4 rounded-full hover:bg-red-600 transition duration-200 shadow-lg">クリア</button>
+        </div>
+        <ul id="history-list-fullscreen"></ul>
+    </div>
+    
+    <script>
+        let currentInput = '';
+        const display = document.getElementById('display');
+        const fullscreenResult = document.getElementById('fullscreen-result');
+        const fullscreenSpan = fullscreenResult.querySelector('span');
+        const fullscreenHistory = document.getElementById('fullscreen-history');
+        const historyListFullscreen = document.getElementById('history-list-fullscreen');
+        const historyKey = 'calculatorHistory';
+
+        // History array
+        let history = [];
+
+        // Vibrate function
+        function vibrate() {
+            // Check if the browser supports the Vibration API
+            if (navigator.vibrate) {
+                navigator.vibrate(50); // Vibrate for 50ms
+            }
+        }
+
+        // Append numbers and decimal point to the current input
+        function appendNumber(num) {
+            currentInput += num;
+            updateDisplay();
+        }
+
+        // Append mathematical operations to the current input
+        function appendOperation(op) {
+            currentInput += ` ${op} `;
+            updateDisplay();
+        }
+
+        // Update the display with the current input
+        function updateDisplay() {
+            // If the input is empty, display 0, otherwise show the input
+            display.textContent = currentInput || '0';
+            // Scroll to the right to show the latest input
+            display.scrollLeft = display.scrollWidth;
+        }
+
+        // Clear the entire display
+        function clearDisplay() {
+            currentInput = '';
+            updateDisplay();
+        }
+
+        // Delete the last character from the input
+        function deleteLast() {
+            currentInput = currentInput.trim();
+            currentInput = currentInput.slice(0, -1);
+            updateDisplay();
+        }
+
+        // Calculate the final result
+        function calculateResult() {
+            try {
+                // Use a regular expression to replace '×' with '*', and '−' with '-' for evaluation
+                const expression = currentInput.replace(/×/g, '*').replace(/−/g, '-').replace(/\s/g, '');
+                // Safely evaluate the expression
+                const result = eval(expression);
+                // If the result is a valid number, show it in the fullscreen overlay
+                if (!isNaN(result) && isFinite(result)) {
+                    // Save both the expression and the result to history
+                    const historyEntry = {
+                        expression: currentInput,
+                        result: new Intl.NumberFormat('ja-JP').format(result)
+                    };
+                    history.push(historyEntry);
+                    saveHistory();
+                    renderHistory();
+
+                    currentInput = result.toString();
+                    showResult(result);
+                } else {
+                    currentInput = 'Error';
+                    updateDisplay();
+                }
+            } catch (error) {
+                // Show 'Error' for invalid expressions, and then reset to 0
+                currentInput = 'Error';
+                updateDisplay();
+                setTimeout(() => {
+                    clearDisplay();
+                }, 1000); // Wait 1 second before resetting to 0
+            }
+        }
+
+        // Show the fullscreen result overlay
+        function showResult(result) {
+            // Changed the logic to always format the result as a number and append 円, even if it's 0.
+            const formattedResult = new Intl.NumberFormat('ja-JP').format(result) + '円';
+            fullscreenSpan.textContent = formattedResult;
+            fullscreenResult.style.display = 'flex';
+            setTimeout(() => {
+                fullscreenResult.style.opacity = '1';
+            }, 10);
+        }
+
+        // Hide the fullscreen overlay and clear the display
+        function hideResultAndClear() {
+            fullscreenResult.style.opacity = '0';
+            setTimeout(() => {
+                fullscreenResult.style.display = 'none';
+                clearDisplay();
+            }, 300);
+        }
+
+        // Show fullscreen history overlay
+        function showHistoryFullscreen() {
+            loadHistory();
+            fullscreenHistory.style.display = 'flex';
+            setTimeout(() => {
+                fullscreenHistory.style.opacity = '1';
+            }, 10);
+        }
+
+        // Hide fullscreen history overlay
+        function hideHistoryFullscreen() {
+            fullscreenHistory.style.opacity = '0';
+            setTimeout(() => {
+                fullscreenHistory.style.display = 'none';
+            }, 300);
+        }
+
+        // Save history to localStorage
+        function saveHistory() {
+            localStorage.setItem(historyKey, JSON.stringify(history));
+        }
+
+        // Load history from localStorage
+        function loadHistory() {
+            const storedHistory = localStorage.getItem(historyKey);
+            if (storedHistory) {
+                history = JSON.parse(storedHistory);
+            }
+            renderHistory();
+        }
+
+        // Render history list to the UI
+        function renderHistory() {
+            historyListFullscreen.innerHTML = '';
+            history.forEach(entry => {
+                const li = document.createElement('li');
+                const expressionSpan = document.createElement('span');
+                expressionSpan.textContent = entry.expression + ' = ';
+                const resultSpan = document.createElement('span');
+                resultSpan.textContent = entry.result;
+                resultSpan.classList.add('result'); // Add class for blue color
+                
+                li.appendChild(expressionSpan);
+                li.appendChild(resultSpan);
+                
+                historyListFullscreen.appendChild(li);
+            });
+            // Scroll to the bottom to show the latest entry
+            historyListFullscreen.scrollTop = historyListFullscreen.scrollHeight;
+        }
+
+        // Clear history from UI and localStorage
+        function clearHistory() {
+            history = [];
+            localStorage.removeItem(historyKey);
+            renderHistory();
+        }
+
+        // Load history when the page loads
+        document.addEventListener('DOMContentLoaded', loadHistory);
+    </script>
+</body>
+</html>
